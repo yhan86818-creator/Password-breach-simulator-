@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Password Breach Risk Simulator</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&display=swap');
+
+:root {
+  --bg: #060608;
+  --bg2: #0c0d10;
+  --bg3: #111318;
+  --bg4: #181a1f;
+  --red: #ff2525;
+  --red2: #c41010;
+  --red-dim: rgba(255,37,37,0.08);
+  --red-glow: rgba(255,37,37,0.3);
+  --amber: #ff8c00;
+  --amber-dim: rgba(255,140,0,0.1);
+  --green: #00e676;
+  --green-dim: rgba(0,230,118,0.08);
+  --cyan: #00e5ff;
+  --cyan-dim: rgba(0,229,255,0.07);
+  --text: #e8e8e0;
+  --text2: #7a7a72;
+  --text3: #3a3a34;
+  --border: rgba(255,37,37,0.15);
+  --border2: rgba(255,37,37,0.3);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 15px;
+  min-height: 100vh;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* Scanlines overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.05) 2px,
+    rgba(0,0,0,0.05) 4px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* Grid background */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255,37,37,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,37,37,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.container {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 0 20px 60px;
+  position: relative;
+  z-index: 1;
+}
+
+/* ===== HEADER ===== */
+header {
+  text-align: center;
+  padding: 44px 0 36px;
+  position: relative;
+}
+.header-eyebrow {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  color: var(--red);
+  letter-spacing: 0.4em;
+  margin-bottom: 12px;
+  animation: blink-in 0.4s ease both;
+}
+h1 {
+  font-family: 'Orbitron', monospace;
+  font-size: clamp(18px, 4vw, 28px);
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  color: var(--text);
+  animation: slide-up 0.5s ease 0.1s both;
+}
+h1 span { color: var(--red); }
+.header-sub {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 13px;
+  color: var(--text2);
+  margin-top: 10px;
+  letter-spacing: 0.08em;
+  animation: slide-up 0.5s ease 0.2s both;
+}
+.corner-decoration {
+  position: absolute;
+  width: 50px; height: 50px;
+  top: 30px;
+}
+.corner-decoration.tl { left: 0; border-top: 1px solid var(--red); border-left: 1px solid var(--red); }
+.corner-decoration.tr { right: 0; border-top: 1px solid var(--red); border-right: 1px solid var(--red); }
+
+/* ===== PANEL ===== */
+.panel {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  margin-bottom: 16px;
+  position: relative;
+  overflow: hidden;
+  animation: panel-in 0.4s ease both;
+}
+.panel::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--red), transparent);
+}
+.panel-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg3);
+}
+.panel-tag {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  color: var(--red);
+  letter-spacing: 0.3em;
+  opacity: 0.8;
+}
+.panel-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text2);
+  letter-spacing: 0.15em;
+  flex: 1;
+}
+.status-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--red);
+  animation: pulse-dot 2s ease infinite;
+}
+.status-dot.green { background: var(--green); }
+.panel-body { padding: 20px 18px; }
+
+/* ===== PASSWORD INPUT ===== */
+.input-wrap {
+  position: relative;
+  margin-bottom: 14px;
+}
+.pw-input {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-bottom: 2px solid var(--red2);
+  color: var(--text);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 18px;
+  padding: 14px 100px 14px 16px;
+  outline: none;
+  letter-spacing: 0.05em;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.pw-input:focus {
+  border-color: var(--red);
+  box-shadow: 0 0 20px rgba(255,37,37,0.12), inset 0 0 10px rgba(255,37,37,0.04);
+}
+.pw-input::placeholder { color: var(--text3); font-size: 14px; letter-spacing: 0.1em; }
+.input-controls {
+  position: absolute;
+  right: 8px; top: 50%;
+  transform: translateY(-50%);
+  display: flex; gap: 4px;
+}
+.icon-btn {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text2);
+  cursor: pointer;
+  width: 32px; height: 32px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+  transition: all 0.15s;
+}
+.icon-btn:hover { background: var(--red-dim); border-color: var(--red); color: var(--text); }
+
+/* ===== STRENGTH METER ===== */
+.strength-bar-track {
+  height: 4px;
+  background: var(--bg4);
+  margin-bottom: 16px;
+  position: relative;
+  overflow: hidden;
+}
+.strength-bar-fill {
+  height: 100%;
+  width: 0%;
+  transition: width 0.5s cubic-bezier(0.4,0,0.2,1), background 0.5s;
+  position: relative;
+}
+.strength-bar-fill::after {
+  content: '';
+  position: absolute;
+  right: 0; top: 0; bottom: 0;
+  width: 20px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3));
+  animation: shimmer 1.5s ease infinite;
+}
+
+/* ===== METRICS GRID ===== */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.metric-tile {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  padding: 12px 14px;
+  position: relative;
+  overflow: hidden;
+}
+.metric-tile::before {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--red2);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.4s ease;
+}
+.metric-tile.lit::before { transform: scaleX(1); }
+.metric-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  color: var(--text2);
+  letter-spacing: 0.3em;
+  margin-bottom: 6px;
+}
+.metric-value {
+  font-family: 'Orbitron', monospace;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1;
+}
+.metric-value.ok { color: var(--green); }
+.metric-value.warn { color: var(--amber); }
+.metric-value.bad { color: var(--red); }
+.metric-sub { font-size: 10px; color: var(--text2); margin-top: 3px; letter-spacing: 0.05em; }
+
+/* ===== CHARACTER TYPE INDICATORS ===== */
+.char-types {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  margin-bottom: 4px;
+}
+.char-type {
+  display: flex; align-items: center; gap: 5px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  color: var(--text3);
+  padding: 4px 8px;
+  border: 1px solid var(--text3);
+  letter-spacing: 0.1em;
+  transition: all 0.3s;
+}
+.char-type.active {
+  color: var(--green);
+  border-color: var(--green);
+  background: var(--green-dim);
+}
+.char-type-dot {
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* ===== BREACH RISK SIMULATOR ===== */
+.sim-display {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 20px;
+  margin-bottom: 14px;
+  position: relative;
+  min-height: 120px;
+}
+.sim-threat-level {
+  font-family: 'Orbitron', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  margin-bottom: 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+.threat-label { color: var(--text2); }
+.threat-value { padding: 3px 10px; font-size: 10px; }
+.threat-CRITICAL { color: var(--red); background: var(--red-dim); border: 1px solid var(--red); animation: threat-flash 1s ease infinite; }
+.threat-HIGH { color: var(--amber); background: var(--amber-dim); border: 1px solid var(--amber); }
+.threat-MEDIUM { color: #ffcc00; background: rgba(255,204,0,0.08); border: 1px solid #ffcc00; }
+.threat-LOW { color: var(--green); background: var(--green-dim); border: 1px solid var(--green); }
+.threat-UNKNOWN { color: var(--text2); background: var(--bg3); border: 1px solid var(--border); }
+
+.crack-time-display {
+  display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; flex-wrap: wrap;
+}
+.crack-time-num {
+  font-family: 'Orbitron', monospace;
+  font-size: clamp(28px, 6vw, 42px);
+  font-weight: 900;
+  line-height: 1;
+  transition: color 0.5s;
+}
+.crack-time-unit {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 13px;
+  color: var(--text2);
+  letter-spacing: 0.15em;
+}
+.crack-time-method {
+  font-size: 11px;
+  color: var(--text2);
+  font-family: 'Share Tech Mono', monospace;
+  letter-spacing: 0.1em;
+  margin-bottom: 14px;
+}
+
+/* Attack simulation bar */
+.attack-tracks { display: flex; flex-direction: column; gap: 8px; }
+.attack-track { display: flex; align-items: center; gap: 10px; }
+.attack-name {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  color: var(--text2);
+  letter-spacing: 0.2em;
+  width: 140px;
+  flex-shrink: 0;
+}
+.attack-bar-wrap {
+  flex: 1;
+  height: 8px;
+  background: var(--bg4);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.attack-bar {
+  height: 100%;
+  width: 0%;
+  transition: width 1.2s cubic-bezier(0.4,0,0.2,1);
+  position: relative;
+}
+.attack-bar::after {
+  content: '';
+  position: absolute;
+  right: 0; top: 0; bottom: 0;
+  width: 4px;
+  background: rgba(255,255,255,0.5);
+}
+.attack-bar.red { background: var(--red); }
+.attack-bar.amber { background: var(--amber); }
+.attack-bar.green { background: var(--green); }
+.attack-bar.cyan { background: var(--cyan); }
+.attack-pct {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  color: var(--text2);
+  width: 36px;
+  text-align: right;
+}
+
+/* ===== TIME RISK VISUALIZER ===== */
+.risk-timeline {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 16px 18px;
+  margin-top: 14px;
+  position: relative;
+  overflow: hidden;
+}
+.timeline-title {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  color: var(--text2);
+  letter-spacing: 0.3em;
+  margin-bottom: 12px;
+}
+.timeline-track {
+  position: relative;
+  height: 40px;
+  background: linear-gradient(90deg, var(--green-dim), var(--amber-dim), var(--red-dim));
+  border: 1px solid var(--border);
+  overflow: visible;
+  margin-bottom: 8px;
+}
+.timeline-labels {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 8px;
+  color: var(--text3);
+  letter-spacing: 0.1em;
+}
+.timeline-cursor {
+  position: absolute;
+  top: -4px; bottom: -4px;
+  width: 2px;
+  background: white;
+  box-shadow: 0 0 8px white;
+  transition: left 1s cubic-bezier(0.4,0,0.2,1);
+  left: 0%;
+}
+.timeline-cursor::before {
+  content: '▼';
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 8px;
+  color: white;
+}
+
+/* ===== WARNINGS ===== */
+.warnings-list { display: flex; flex-direction: column; gap: 6px; }
+.warning-item {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  font-size: 12px;
+  line-height: 1.5;
+  animation: warn-in 0.3s ease both;
+}
+.warning-item.critical { border-color: rgba(255,37,37,0.35); background: var(--red-dim); }
+.warning-item.medium { border-color: rgba(255,140,0,0.3); background: var(--amber-dim); }
+.warning-item.info { border-color: rgba(0,229,255,0.2); background: var(--cyan-dim); }
+.warn-icon { font-size: 12px; flex-shrink: 0; margin-top: 1px; font-family: 'Share Tech Mono', monospace; }
+.warn-text { color: var(--text2); }
+.warn-text strong { color: var(--text); font-weight: 600; }
+
+/* ===== GENERATOR ===== */
+.gen-options {
+  display: flex; flex-wrap: wrap; gap: 12px;
+  margin-bottom: 16px;
+}
+.gen-option {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 12px;
+  color: var(--text2);
+  cursor: pointer;
+  letter-spacing: 0.05em;
+  user-select: none;
+}
+.gen-option input[type="checkbox"] {
+  appearance: none;
+  width: 14px; height: 14px;
+  border: 1px solid var(--border2);
+  background: var(--bg);
+  cursor: pointer;
+  position: relative;
+  flex-shrink: 0;
+}
+.gen-option input[type="checkbox"]:checked {
+  background: var(--red);
+  border-color: var(--red);
+}
+.gen-option input[type="checkbox"]:checked::after {
+  content: '✓';
+  position: absolute;
+  inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  color: white;
+  font-size: 9px;
+}
+.gen-length-row {
+  display: flex; align-items: center; gap: 12px;
+  margin-bottom: 16px;
+}
+.gen-length-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  color: var(--text2);
+  letter-spacing: 0.2em;
+  white-space: nowrap;
+}
+.gen-length-val {
+  font-family: 'Orbitron', monospace;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--red);
+  min-width: 36px;
+}
+input[type="range"] {
+  flex: 1;
+  appearance: none;
+  height: 3px;
+  background: var(--bg4);
+  outline: none;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px; height: 14px;
+  background: var(--red);
+  border: 2px solid var(--bg);
+  cursor: pointer;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 14px; height: 14px;
+  background: var(--red);
+  border: 2px solid var(--bg);
+  cursor: pointer;
+  border-radius: 0;
+}
+.gen-output {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 15px;
+  color: var(--cyan);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 14px 16px;
+  word-break: break-all;
+  line-height: 1.6;
+  min-height: 52px;
+  margin-bottom: 12px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+.gen-output:hover { border-color: var(--cyan); }
+.gen-output .placeholder { color: var(--text3); font-size: 12px; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn {
+  font-family: 'Orbitron', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  padding: 10px 18px;
+  border: 1px solid var(--border2);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: all 0.15s;
+  position: relative;
+  overflow: hidden;
+}
+.btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--red);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.2s;
+  z-index: -1;
+}
+.btn:hover { border-color: var(--red); color: white; }
+.btn:hover::before { transform: scaleX(1); }
+.btn:active { transform: scale(0.97); }
+.btn-primary { border-color: var(--red); background: var(--red-dim); }
+.btn-ghost { border-color: var(--border); }
+
+/* ===== HISTORY ===== */
+.history-list { display: flex; flex-direction: column; gap: 6px; }
+.history-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: border-color 0.15s;
+  animation: warn-in 0.3s ease both;
+}
+.history-item:hover { border-color: var(--border2); }
+.history-pw {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 13px;
+  color: var(--cyan);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-score {
+  font-family: 'Orbitron', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+}
+.history-date {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  color: var(--text3);
+  white-space: nowrap;
+}
+.history-del {
+  background: none;
+  border: none;
+  color: var(--text3);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 4px;
+  transition: color 0.15s;
+  flex-shrink: 0;
+}
+.history-del:hover { color: var(--red); }
+
+/* ===== EMPTY STATES ===== */
+.empty-state {
+  text-align: center;
+  padding: 28px 16px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  color: var(--text3);
+  letter-spacing: 0.2em;
+}
+
+/* ===== ENTROPY BARS ===== */
+.entropy-visual {
+  display: flex; gap: 2px; height: 3px; margin-top: 6px;
+}
+.entropy-seg {
+  flex: 1;
+  background: var(--bg4);
+  transition: background 0.3s;
+}
+.entropy-seg.filled { background: var(--red); }
+.entropy-seg.filled.mid { background: var(--amber); }
+.entropy-seg.filled.high { background: var(--green); }
+
+/* ===== TOAST ===== */
+#toast {
+  position: fixed;
+  bottom: 20px; right: 20px;
+  background: var(--bg4);
+  border: 1px solid var(--border2);
+  color: var(--text);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  padding: 10px 18px;
+  z-index: 9000;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: all 0.3s;
+  pointer-events: none;
+}
+#toast.show { opacity: 1; transform: translateY(0); }
+
+/* ===== ANIMATIONS ===== */
+@keyframes blink-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slide-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes panel-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes pulse-dot { 0%,100% { opacity: 1; } 50% { opacity: 0.2; } }
+@keyframes shimmer { from { opacity: 0; } 50% { opacity: 1; } to { opacity: 0; } }
+@keyframes threat-flash { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+@keyframes warn-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes scan { from { top: -4px; } to { top: 100%; } }
+
+/* Running scan line */
+.sim-display::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255,37,37,0.4), transparent);
+  animation: scan 3s linear infinite;
+  pointer-events: none;
+}
+
+/* Panel animation delays */
+.panel:nth-child(1) { animation-delay: 0.05s; }
+.panel:nth-child(2) { animation-delay: 0.1s; }
+.panel:nth-child(3) { animation-delay: 0.15s; }
+.panel:nth-child(4) { animation-delay: 0.2s; }
+.panel:nth-child(5) { animation-delay: 0.25s; }
+
+/* Mobile */
+@media (max-width: 560px) {
+  .attack-name { width: 100px; font-size: 8px; }
+  h1 { font-size: 18px; }
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <header>
+    <div class="corner-decoration tl"></div>
+    <div class="corner-decoration tr"></div>
+    <div class="header-eyebrow">▶ SECURITY_ANALYSIS_SYSTEM v2.4.1</div>
+    <h1>PASSWORD <span>BREACH</span><br>RISK SIMULATOR</h1>
+    <div class="header-sub">ENTROPY · ATTACK VECTORS · TEMPORAL RISK MODELING</div>
+  </header>
+
+  <!-- ===== INPUT PANEL ===== -->
+  <div class="panel" style="animation-delay:0.05s">
+    <div class="panel-header">
+      <span class="panel-tag">[01]</span>
+      <span class="panel-title">TARGET PASSWORD INPUT</span>
+      <div class="status-dot" id="input-dot"></div>
+    </div>
+    <div class="panel-body">
+      <div class="input-wrap">
+        <input class="pw-input" type="password" id="pw-input"
+          placeholder="ENTER PASSWORD TO ANALYZE..."
+          oninput="analyze(this.value)"
+          autocomplete="off" spellcheck="false" />
+        <div class="input-controls">
+          <button class="icon-btn" id="toggle-vis" onclick="toggleVisibility()" title="Toggle visibility">👁</button>
+          <button class="icon-btn" onclick="clearInput()" title="Clear">✕</button>
+        </div>
+      </div>
+      <div class="strength-bar-track">
+        <div class="strength-bar-fill" id="strength-bar"></div>
+      </div>
+      <div class="metrics-grid" id="metrics-grid">
+        <div class="metric-tile" id="m-score">
+          <div class="metric-label">SCORE</div>
+          <div class="metric-value bad" id="v-score">—</div>
+          <div class="metric-sub" id="s-score">AWAITING INPUT</div>
+        </div>
+        <div class="metric-tile" id="m-entropy">
+          <div class="metric-label">ENTROPY</div>
+          <div class="metric-value bad" id="v-entropy">0</div>
+          <div class="metric-sub">BITS</div>
+          <div class="entropy-visual" id="entropy-vis"></div>
+        </div>
+        <div class="metric-tile" id="m-length">
+          <div class="metric-label">LENGTH</div>
+          <div class="metric-value bad" id="v-length">0</div>
+          <div class="metric-sub" id="s-length">CHARS</div>
+        </div>
+        <div class="metric-tile" id="m-pool">
+          <div class="metric-label">CHAR POOL</div>
+          <div class="metric-value bad" id="v-pool">0</div>
+          <div class="metric-sub">COMBINATIONS</div>
+        </div>
+      </div>
+      <div class="char-types" id="char-types">
+        <div class="char-type" id="ct-upper"><div class="char-type-dot"></div>UPPERCASE</div>
+        <div class="char-type" id="ct-lower"><div class="char-type-dot"></div>LOWERCASE</div>
+        <div class="char-type" id="ct-digit"><div class="char-type-dot"></div>DIGITS</div>
+        <div class="char-type" id="ct-special"><div class="char-type-dot"></div>SPECIAL</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== BREACH RISK SIMULATOR ===== -->
+  <div class="panel" style="animation-delay:0.1s">
+    <div class="panel-header">
+      <span class="panel-tag">[02]</span>
+      <span class="panel-title">BREACH RISK SIMULATOR</span>
+      <div class="status-dot" id="sim-dot"></div>
+    </div>
+    <div class="panel-body">
+      <div class="sim-display">
+        <div class="sim-threat-level">
+          <span class="threat-label">THREAT LEVEL:</span>
+          <span class="threat-value threat-UNKNOWN" id="threat-badge">UNKNOWN</span>
+        </div>
+        <div class="crack-time-display">
+          <span class="crack-time-num bad" id="crack-num">—</span>
+          <div>
+            <div class="crack-time-unit" id="crack-unit">AWAITING INPUT</div>
+            <div class="crack-time-method" id="crack-method">—</div>
+          </div>
+        </div>
+        <div class="attack-tracks" id="attack-tracks">
+          <div class="attack-track">
+            <span class="attack-name">DICT ATTACK</span>
+            <div class="attack-bar-wrap"><div class="attack-bar red" id="ab-dict" style="width:0%"></div></div>
+            <span class="attack-pct" id="ap-dict">0%</span>
+          </div>
+          <div class="attack-track">
+            <span class="attack-name">BRUTE FORCE</span>
+            <div class="attack-bar-wrap"><div class="attack-bar amber" id="ab-brute" style="width:0%"></div></div>
+            <span class="attack-pct" id="ap-brute">0%</span>
+          </div>
+          <div class="attack-track">
+            <span class="attack-name">PATTERN MATCH</span>
+            <div class="attack-bar-wrap"><div class="attack-bar cyan" id="ab-pattern" style="width:0%"></div></div>
+            <span class="attack-pct" id="ap-pattern">0%</span>
+          </div>
+          <div class="attack-track">
+            <span class="attack-name">HYBRID ATTACK</span>
+            <div class="attack-bar-wrap"><div class="attack-bar green" id="ab-hybrid" style="width:0%"></div></div>
+            <span class="attack-pct" id="ap-hybrid">0%</span>
+          </div>
+        </div>
+
+        <!-- Temporal risk timeline -->
+        <div class="risk-timeline" style="margin-top:16px">
+          <div class="timeline-title">TEMPORAL BREACH PROBABILITY — AS HARDWARE ADVANCES</div>
+          <div class="timeline-track">
+            <div class="timeline-cursor" id="timeline-cursor"></div>
+          </div>
+          <div class="timeline-labels">
+            <span>NOW</span>
+            <span>2 YRS</span>
+            <span>5 YRS</span>
+            <span>10 YRS</span>
+            <span>20 YRS</span>
+            <span>50 YRS</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== WARNINGS ===== -->
+  <div class="panel" style="animation-delay:0.15s">
+    <div class="panel-header">
+      <span class="panel-tag">[03]</span>
+      <span class="panel-title">VULNERABILITY ANALYSIS</span>
+      <div class="status-dot" id="warn-dot"></div>
+    </div>
+    <div class="panel-body">
+      <div class="warnings-list" id="warnings-list">
+        <div class="empty-state">// ENTER A PASSWORD TO BEGIN ANALYSIS</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== GENERATOR ===== -->
+  <div class="panel" style="animation-delay:0.2s">
+    <div class="panel-header">
+      <span class="panel-tag">[04]</span>
+      <span class="panel-title">SECURE PASSWORD GENERATOR</span>
+      <div class="status-dot green"></div>
+    </div>
+    <div class="panel-body">
+      <div class="gen-length-row">
+        <span class="gen-length-label">LENGTH:</span>
+        <span class="gen-length-val" id="gen-len-val">18</span>
+        <input type="range" id="gen-length" min="8" max="64" value="18"
+          oninput="document.getElementById('gen-len-val').textContent=this.value" />
+      </div>
+      <div class="gen-options">
+        <label class="gen-option"><input type="checkbox" id="go-upper" checked />UPPERCASE A-Z</label>
+        <label class="gen-option"><input type="checkbox" id="go-lower" checked />LOWERCASE a-z</label>
+        <label class="gen-option"><input type="checkbox" id="go-digit" checked />DIGITS 0-9</label>
+        <label class="gen-option"><input type="checkbox" id="go-special" checked />SPECIAL !@#$</label>
+        <label class="gen-option"><input type="checkbox" id="go-ambiguous" />EXCLUDE AMBIGUOUS</label>
+      </div>
+      <div class="gen-output" id="gen-output" onclick="copyGenerated()" title="Click to copy">
+        <span class="placeholder">// PRESS GENERATE</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="generatePassword()">◀ GENERATE</button>
+        <button class="btn btn-ghost" onclick="useGenerated()">▶ ANALYZE</button>
+        <button class="btn btn-ghost" onclick="copyGenerated()">⊕ COPY</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== HISTORY ===== -->
+  <div class="panel" style="animation-delay:0.25s">
+    <div class="panel-header">
+      <span class="panel-tag">[05]</span>
+      <span class="panel-title">GENERATION LOG</span>
+      <div style="margin-left:auto">
+        <button class="btn btn-ghost" style="padding:5px 10px;font-size:9px" onclick="clearHistory()">CLEAR LOG</button>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="history-list" id="history-list">
+        <div class="empty-state">// NO HISTORY LOGGED</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ===================== CONSTANTS =====================
+const COMMON_PATTERNS = [
+  /^123+/i, /^password/i, /^qwerty/i, /^abc/i, /^111+/,
+  /^letmein/i, /^welcome/i, /^admin/i, /^login/i, /^pass/i,
+  /^dragon/i, /^master/i, /^monkey/i, /^sunshine/i, /^iloveyou/i,
+  /(.)\1{2,}/, // 3+ repeated chars
+];
+const KEYBOARD_WALKS = ['qwerty','asdf','zxcv','1234','0987','qazwsx','1qaz','2wsx'];
+const LEET_MAP = { '@':'a','3':'e','1':'i','0':'o','$':'s','5':'s','7':'t','!':'i' };
+
+// Hashcat benchmarks (hashes/sec on modern GPU)
+const ATTACK_SPEEDS = {
+  dict:    1e9,    // Dictionary attack: 1B/sec
+  brute:   1e10,   // Brute force: 10B/sec (MD5)
+  pattern: 5e8,    // Pattern matching
+  hybrid:  2e9     // Hybrid
+};
+
+// ===================== STATE =====================
+let currentPw = '';
+let generatedPw = '';
+let analysisTimer = null;
+
+// ===================== CORE ANALYSIS =====================
+function getCharPool(pw) {
+  let pool = 0;
+  if (/[a-z]/.test(pw)) pool += 26;
+  if (/[A-Z]/.test(pw)) pool += 26;
+  if (/[0-9]/.test(pw)) pool += 10;
+  if (/[^a-zA-Z0-9]/.test(pw)) pool += 32;
+  return pool;
+}
+
+function calcEntropy(pw) {
+  if (!pw) return 0;
+  const pool = getCharPool(pw);
+  if (!pool) return 0;
+  return Math.floor(pw.length * Math.log2(pool));
+}
+
+function calcCombinations(pw) {
+  const pool = getCharPool(pw);
+  if (!pool || !pw.length) return 0;
+  return Math.pow(pool, pw.length);
+}
+
+function getScore(pw) {
+  if (!pw) return 0;
+  let score = 0;
+  const len = pw.length;
+  const entropy = calcEntropy(pw);
+
+  // Length scoring
+  if (len >= 8) score += 1;
+  if (len >= 12) score += 1;
+  if (len >= 16) score += 1;
+  if (len >= 20) score += 1;
+
+  // Character variety
+  if (/[a-z]/.test(pw)) score += 0.5;
+  if (/[A-Z]/.test(pw)) score += 0.5;
+  if (/[0-9]/.test(pw)) score += 0.5;
+  if (/[^a-zA-Z0-9]/.test(pw)) score += 1;
+
+  // Entropy bonus
+  if (entropy > 40) score += 1;
+  if (entropy > 60) score += 1;
+  if (entropy > 80) score += 1;
+
+  // Pattern penalties
+  if (hasCommonPattern(pw)) score -= 2;
+  if (hasKeyboardWalk(pw)) score -= 1.5;
+  if (hasLeetReplace(pw)) score -= 0.5;
+
+  return Math.max(0, Math.min(10, score));
+}
+
+function hasCommonPattern(pw) {
+  const lower = pw.toLowerCase();
+  return COMMON_PATTERNS.some(p => p.test(lower));
+}
+
+function hasKeyboardWalk(pw) {
+  const lower = pw.toLowerCase();
+  return KEYBOARD_WALKS.some(w => lower.includes(w));
+}
+
+function hasLeetReplace(pw) {
+  let deleeted = pw.toLowerCase();
+  for (const [k, v] of Object.entries(LEET_MAP)) deleeted = deleeted.replace(new RegExp(k.replace(/[$]/g,'\\$'), 'g'), v);
+  return COMMON_PATTERNS.slice(0,8).some(p => p.test(deleeted));
+}
+
+function formatTime(seconds) {
+  if (seconds < 1) return { num: '<1', unit: 'SECOND', raw: seconds };
+  if (seconds < 60) return { num: Math.round(seconds).toString(), unit: 'SECONDS', raw: seconds };
+  if (seconds < 3600) return { num: Math.round(seconds/60).toString(), unit: 'MINUTES', raw: seconds };
+  if (seconds < 86400) return { num: Math.round(seconds/3600).toString(), unit: 'HOURS', raw: seconds };
+  if (seconds < 2592000) return { num: Math.round(seconds/86400).toString(), unit: 'DAYS', raw: seconds };
+  if (seconds < 31536000) return { num: Math.round(seconds/2592000).toString(), unit: 'MONTHS', raw: seconds };
+  if (seconds < 1e9) return { num: Math.round(seconds/31536000).toString(), unit: 'YEARS', raw: seconds };
+  if (seconds < 1e12) return { num: Math.round(seconds/1e9).toString(), unit: 'BILLION YEARS', raw: seconds };
+  return { num: '∞', unit: 'EFFECTIVELY INFINITE', raw: Infinity };
+}
+
+function calcCrackTime(pw, speed) {
+  const combos = calcCombinations(pw);
+  if (!combos) return { num: '0', unit: 'INSTANT', raw: 0 };
+  return formatTime(combos / speed / 2); // avg half of keyspace
+}
+
+function scoreToThreat(score) {
+  if (score < 2) return 'CRITICAL';
+  if (score < 4) return 'HIGH';
+  if (score < 7) return 'MEDIUM';
+  return 'LOW';
+}
+
+function scoreToColor(score) {
+  if (score < 2) return 'var(--red)';
+  if (score < 4) return 'var(--amber)';
+  if (score < 7) return '#ffcc00';
+  return 'var(--green)';
+}
+
+// ===================== ANALYSIS ENGINE =====================
+function analyze(pw) {
+  currentPw = pw;
+  clearTimeout(analysisTimer);
+
+  if (!pw) {
+    resetUI();
+    return;
+  }
+
+  analysisTimer = setTimeout(() => runAnalysis(pw), 80);
+}
+
+function runAnalysis(pw) {
+  const score = getScore(pw);
+  const entropy = calcEntropy(pw);
+  const pool = getCharPool(pw);
+  const len = pw.length;
+  const threat = scoreToThreat(score);
+  const color = scoreToColor(score);
+
+  // === Strength bar ===
+  const bar = document.getElementById('strength-bar');
+  const pct = Math.min(100, (score / 10) * 100);
+  bar.style.width = pct + '%';
+  bar.style.background = color;
+
+  // === Metrics ===
+  const scoreLabel = score < 2 ? 'CRITICAL' : score < 4 ? 'WEAK' : score < 6 ? 'FAIR' : score < 8 ? 'GOOD' : 'STRONG';
+  const scoreClass = score < 2 ? 'bad' : score < 4 ? 'warn' : 'ok';
+  setMetric('v-score', score < 10 ? score.toFixed(1) : '10', scoreClass);
+  document.getElementById('s-score').textContent = scoreLabel;
+  setMetric('v-entropy', entropy, entropy < 30 ? 'bad' : entropy < 60 ? 'warn' : 'ok');
+  setMetric('v-length', len, len < 8 ? 'bad' : len < 12 ? 'warn' : 'ok');
+  document.getElementById('s-length').textContent = len < 8 ? 'TOO SHORT' : len < 12 ? 'ADEQUATE' : 'GOOD';
+
+  // Pool display
+  const combos = calcCombinations(pw);
+  let poolStr;
+  if (combos > 1e60) poolStr = '∞';
+  else if (combos > 1e30) poolStr = combos.toExponential(1).replace('e+','E');
+  else if (combos > 1e15) poolStr = (combos/1e15).toFixed(0)+'Q';
+  else if (combos > 1e12) poolStr = (combos/1e12).toFixed(0)+'T';
+  else if (combos > 1e9) poolStr = (combos/1e9).toFixed(0)+'B';
+  else poolStr = combos.toExponential(1).replace('e+','E');
+  setMetric('v-pool', poolStr, score < 3 ? 'bad' : score < 6 ? 'warn' : 'ok');
+
+  // Entropy visual
+  const segs = 20;
+  const filled = Math.round((entropy / 128) * segs);
+  let ev = '';
+  for (let i = 0; i < segs; i++) {
+    const cls = i < filled ? (entropy > 80 ? 'filled high' : entropy > 50 ? 'filled mid' : 'filled') : '';
+    ev += `<div class="entropy-seg ${cls}"></div>`;
+  }
+  document.getElementById('entropy-vis').innerHTML = ev;
+
+  // Lit effect on metric tiles
+  ['m-score','m-entropy','m-length','m-pool'].forEach(id => {
+    document.getElementById(id).classList.add('lit');
+  });
+
+  // Char types
+  setCharType('ct-upper', /[A-Z]/.test(pw));
+  setCharType('ct-lower', /[a-z]/.test(pw));
+  setCharType('ct-digit', /[0-9]/.test(pw));
+  setCharType('ct-special', /[^a-zA-Z0-9]/.test(pw));
+
+  // === Breach simulator ===
+  document.getElementById('sim-dot').style.background = color;
+
+  const badge = document.getElementById('threat-badge');
+  badge.textContent = threat;
+  badge.className = 'threat-value threat-' + threat;
+
+  // Crack times per attack type
+  const bruteCT = calcCrackTime(pw, ATTACK_SPEEDS.brute);
+  const dictFactor = hasCommonPattern(pw) ? 0.0001 : hasLeetReplace(pw) ? 0.001 : hasKeyboardWalk(pw) ? 0.01 : 1;
+  const patternFactor = hasKeyboardWalk(pw) ? 0.001 : 0.1;
+
+  const dictSeconds = Math.min(bruteCT.raw * dictFactor, bruteCT.raw);
+  const patternSeconds = Math.min(bruteCT.raw * patternFactor, bruteCT.raw);
+  const hybridSeconds = Math.min(bruteCT.raw * 0.05, bruteCT.raw);
+
+  // Primary displayed crack time (worst case)
+  const primarySeconds = Math.min(dictSeconds, patternSeconds, hybridSeconds, bruteCT.raw);
+  const primaryTime = formatTime(primarySeconds);
+
+  document.getElementById('crack-num').textContent = primaryTime.num;
+  document.getElementById('crack-num').style.color = color;
+  document.getElementById('crack-unit').textContent = primaryTime.unit;
+  document.getElementById('crack-method').textContent = '// FASTEST KNOWN ATTACK VECTOR · GPU CLUSTER';
+
+  // Attack bars (probability of cracking within session)
+  const toBarPct = (secs) => {
+    if (secs < 1) return 100;
+    if (secs < 3600) return Math.max(5, 95 - Math.log10(secs) * 15);
+    if (secs < 86400) return Math.max(2, 70 - Math.log10(secs) * 10);
+    if (secs < 31536000) return Math.max(1, 40 - Math.log10(secs) * 5);
+    if (secs < 1e9) return Math.max(0, 10 - Math.log10(secs));
+    return 0;
+  };
+
+  setAttackBar('ab-dict', 'ap-dict', toBarPct(dictSeconds));
+  setAttackBar('ab-brute', 'ap-brute', toBarPct(bruteCT.raw));
+  setAttackBar('ab-pattern', 'ap-pattern', toBarPct(patternSeconds));
+  setAttackBar('ab-hybrid', 'ap-hybrid', toBarPct(hybridSeconds));
+
+  // Timeline cursor
+  // Position: where on the timeline does this password become "cracked" with hardware advances?
+  // Moore's law: every 2 years, speed doubles
+  const positions = [0, 0.17, 0.33, 0.5, 0.67, 1.0]; // timeline points (now→50yr)
+  const timeYears = [0, 2, 5, 10, 20, 50];
+  let cursorPct = 0;
+  for (let i = 0; i < timeYears.length; i++) {
+    const speedMultiplier = Math.pow(2, timeYears[i] / 2);
+    const futureSeconds = primarySeconds / speedMultiplier;
+    if (futureSeconds < 3600 * 24 * 30) { // cracked within a month
+      cursorPct = positions[i] * 100;
+      break;
+    }
+    cursorPct = 100;
+  }
+  document.getElementById('timeline-cursor').style.left = Math.min(98, cursorPct) + '%';
+
+  // === Warnings ===
+  generateWarnings(pw, score, entropy);
+
+  // === Input dot ===
+  document.getElementById('input-dot').style.background = color;
+}
+
+function setMetric(id, val, cls) {
+  const el = document.getElementById(id);
+  el.textContent = val;
+  el.className = 'metric-value ' + cls;
+}
+function setCharType(id, active) {
+  document.getElementById(id).classList.toggle('active', active);
+}
+function setAttackBar(barId, pctId, pct) {
+  const p = Math.round(Math.min(100, Math.max(0, pct)));
+  document.getElementById(barId).style.width = p + '%';
+  document.getElementById(pctId).textContent = p + '%';
+}
+
+// ===================== WARNINGS =====================
+function generateWarnings(pw, score, entropy) {
+  const warns = [];
+  const lower = pw.toLowerCase();
+
+  if (pw.length < 8)
+    warns.push({ level: 'critical', text: '<strong>CRITICAL: PASSWORD TOO SHORT.</strong> Minimum 12 characters recommended for basic security.' });
+
+  if (hasCommonPattern(pw))
+    warns.push({ level: 'critical', text: '<strong>COMMON PATTERN DETECTED.</strong> This password matches known dictionary entries and will be cracked within seconds.' });
+
+  if (hasKeyboardWalk(pw))
+    warns.push({ level: 'critical', text: '<strong>KEYBOARD WALK DETECTED.</strong> Sequences like "qwerty" or "1234" are among the first patterns attackers try.' });
+
+  if (hasLeetReplace(pw))
+    warns.push({ level: 'medium', text: '<strong>LEET SUBSTITUTION DETECTED.</strong> Replacing letters with numbers (e.g. p@ssw0rd) does not significantly increase security.' });
+
+  if (/(.)\1{2,}/.test(pw))
+    warns.push({ level: 'medium', text: '<strong>REPEATED CHARACTERS FOUND.</strong> Three or more identical consecutive characters reduce effective entropy.' });
+
+  if (entropy < 30 && pw.length >= 6)
+    warns.push({ level: 'critical', text: `<strong>INSUFFICIENT ENTROPY: ${entropy} bits.</strong> Below 50 bits is considered weak by NIST standards.` });
+
+  if (!/[^a-zA-Z0-9]/.test(pw) && pw.length < 16)
+    warns.push({ level: 'medium', text: '<strong>NO SPECIAL CHARACTERS.</strong> Adding symbols significantly expands the character pool and attack difficulty.' });
+
+  if (!/[0-9]/.test(pw))
+    warns.push({ level: 'medium', text: '<strong>NO DIGITS DETECTED.</strong> Including numbers in mixed positions improves resistance.' });
+
+  if (/^[A-Z][a-z]+[0-9]+[^a-zA-Z0-9]?$/.test(pw))
+    warns.push({ level: 'medium', text: '<strong>PREDICTABLE STRUCTURE.</strong> Capital-word-number pattern is heavily targeted by rule-based attacks.' });
+
+  if (pw.length >= 12 && score >= 7)
+    warns.push({ level: 'info', text: '<strong>STRONG PASSWORD.</strong> This password would require significant resources to crack by current standards. Consider updating every 12–24 months.' });
+
+  if (entropy >= 80)
+    warns.push({ level: 'info', text: `<strong>HIGH ENTROPY: ${entropy} bits.</strong> Exceeds recommended thresholds for sensitive account protection.` });
+
+  const el = document.getElementById('warnings-list');
+  if (warns.length === 0) {
+    el.innerHTML = '<div class="empty-state">// NO CRITICAL VULNERABILITIES DETECTED</div>';
+    document.getElementById('warn-dot').style.background = 'var(--green)';
+    return;
+  }
+
+  document.getElementById('warn-dot').style.background = warns[0].level === 'critical' ? 'var(--red)' : warns[0].level === 'medium' ? 'var(--amber)' : 'var(--green)';
+
+  el.innerHTML = warns.map((w, i) => `
+    <div class="warning-item ${w.level}" style="animation-delay:${i*0.04}s">
+      <span class="warn-icon">${w.level === 'critical' ? '!' : w.level === 'medium' ? '▲' : 'i'}</span>
+      <span class="warn-text">${w.text}</span>
+    </div>
+  `).join('');
+}
+
+// ===================== RESET =====================
+function resetUI() {
+  document.getElementById('strength-bar').style.width = '0%';
+  ['m-score','m-entropy','m-length','m-pool'].forEach(id => document.getElementById(id).classList.remove('lit'));
+  setMetric('v-score', '—', 'bad');
+  setMetric('v-entropy', '0', 'bad');
+  setMetric('v-length', '0', 'bad');
+  setMetric('v-pool', '0', 'bad');
+  document.getElementById('s-score').textContent = 'AWAITING INPUT';
+  document.getElementById('entropy-vis').innerHTML = '';
+  ['ct-upper','ct-lower','ct-digit','ct-special'].forEach(id => document.getElementById(id).classList.remove('active'));
+  document.getElementById('crack-num').textContent = '—';
+  document.getElementById('crack-unit').textContent = 'AWAITING INPUT';
+  document.getElementById('crack-method').textContent = '—';
+  const badge = document.getElementById('threat-badge');
+  badge.textContent = 'UNKNOWN'; badge.className = 'threat-value threat-UNKNOWN';
+  ['ab-dict','ab-brute','ab-pattern','ab-hybrid'].forEach((id, i) =>
+    setAttackBar(id, ['ap-dict','ap-brute','ap-pattern','ap-hybrid'][i], 0));
+  document.getElementById('timeline-cursor').style.left = '0%';
+  document.getElementById('warnings-list').innerHTML = '<div class="empty-state">// ENTER A PASSWORD TO BEGIN ANALYSIS</div>';
+  document.getElementById('input-dot').style.background = 'var(--red)';
+  document.getElementById('sim-dot').style.background = 'var(--red)';
+  document.getElementById('warn-dot').style.background = 'var(--red)';
+}
+
+// ===================== VISIBILITY TOGGLE =====================
+function toggleVisibility() {
+  const input = document.getElementById('pw-input');
+  const btn = document.getElementById('toggle-vis');
+  if (input.type === 'password') {
+    input.type = 'text';
+    btn.textContent = '🙈';
+  } else {
+    input.type = 'password';
+    btn.textContent = '👁';
+  }
+}
+
+function clearInput() {
+  const input = document.getElementById('pw-input');
+  input.value = '';
+  analyze('');
+}
+
+// ===================== GENERATOR =====================
+const CHARS = {
+  upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+  lower: 'abcdefghijklmnopqrstuvwxyz',
+  digit: '0123456789',
+  special: '!@#$%^&*()_+-=[]{}|;:,.<>?',
+  ambiguous: 'l1IO0'
+};
+
+function generatePassword() {
+  const len = parseInt(document.getElementById('gen-length').value);
+  const useUpper = document.getElementById('go-upper').checked;
+  const useLower = document.getElementById('go-lower').checked;
+  const useDigit = document.getElementById('go-digit').checked;
+  const useSpecial = document.getElementById('go-special').checked;
+  const noAmbiguous = document.getElementById('go-ambiguous').checked;
+
+  let pool = '';
+  if (useUpper) pool += CHARS.upper;
+  if (useLower) pool += CHARS.lower;
+  if (useDigit) pool += CHARS.digit;
+  if (useSpecial) pool += CHARS.special;
+  if (!pool) { toast('SELECT AT LEAST ONE CHARACTER TYPE'); return; }
+  if (noAmbiguous) { for (const c of CHARS.ambiguous) pool = pool.split(c).join(''); }
+
+  // Cryptographically secure random
+  const arr = new Uint32Array(len);
+  crypto.getRandomValues(arr);
+  let pw = '';
+  for (let i = 0; i < len; i++) pw += pool[arr[i] % pool.length];
+
+  // Ensure each selected type is present
+  const ensure = [];
+  if (useUpper) ensure.push(CHARS.upper);
+  if (useLower) ensure.push(CHARS.lower);
+  if (useDigit) ensure.push(CHARS.digit);
+  if (useSpecial) ensure.push(CHARS.special);
+  for (let i = 0; i < ensure.length; i++) {
+    const t = ensure[i];
+    const filtered = noAmbiguous ? t.split('').filter(c => !CHARS.ambiguous.includes(c)).join('') : t;
+    if (filtered && !pw.split('').some(c => filtered.includes(c))) {
+      const ri = new Uint32Array(1);
+      crypto.getRandomValues(ri);
+      const pos = new Uint32Array(1);
+      crypto.getRandomValues(pos);
+      pw = pw.slice(0, pos[0] % len) + filtered[ri[0] % filtered.length] + pw.slice((pos[0] % len) + 1);
+    }
+  }
+
+  generatedPw = pw;
+  document.getElementById('gen-output').textContent = pw;
+
+  // Save to history
+  saveHistory(pw, getScore(pw));
+  renderHistory();
+  toast('PASSWORD GENERATED');
+}
+
+function useGenerated() {
+  if (!generatedPw) { toast('GENERATE A PASSWORD FIRST'); return; }
+  const input = document.getElementById('pw-input');
+  input.value = generatedPw;
+  if (input.type === 'password') input.type = 'text';
+  document.getElementById('toggle-vis').textContent = '🙈';
+  analyze(generatedPw);
+  toast('PASSWORD LOADED FOR ANALYSIS');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function copyGenerated() {
+  if (!generatedPw) { toast('NOTHING TO COPY'); return; }
+  navigator.clipboard.writeText(generatedPw).then(() => toast('COPIED TO CLIPBOARD')).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = generatedPw;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    toast('COPIED TO CLIPBOARD');
+  });
+}
+
+// ===================== HISTORY =====================
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem('pbrs_history') || '[]'); } catch { return []; }
+}
+function saveHistory(pw, score) {
+  const h = loadHistory();
+  h.unshift({ pw, score: score.toFixed(1), ts: Date.now() });
+  if (h.length > 20) h.splice(20);
+  localStorage.setItem('pbrs_history', JSON.stringify(h));
+}
+function clearHistory() {
+  if (!confirm('Clear all generation history?')) return;
+  localStorage.removeItem('pbrs_history');
+  renderHistory();
+  toast('LOG CLEARED');
+}
+function deleteHistoryItem(idx) {
+  const h = loadHistory();
+  h.splice(idx, 1);
+  localStorage.setItem('pbrs_history', JSON.stringify(h));
+  renderHistory();
+}
+function loadHistoryPw(pw) {
+  generatedPw = pw;
+  document.getElementById('gen-output').textContent = pw;
+  const input = document.getElementById('pw-input');
+  input.value = pw;
+  if (input.type === 'password') input.type = 'text';
+  document.getElementById('toggle-vis').textContent = '🙈';
+  analyze(pw);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function renderHistory() {
+  const h = loadHistory();
+  const el = document.getElementById('history-list');
+  if (h.length === 0) {
+    el.innerHTML = '<div class="empty-state">// NO HISTORY LOGGED</div>';
+    return;
+  }
+  el.innerHTML = h.map((item, i) => {
+    const score = parseFloat(item.score);
+    const cls = score < 2 ? 'bad' : score < 5 ? 'warn' : 'ok';
+    const color = score < 2 ? 'var(--red)' : score < 5 ? 'var(--amber)' : 'var(--green)';
+    const date = new Date(item.ts);
+    const timeStr = date.toLocaleTimeString('en-US', { hour:'2-digit', minute:'2-digit' });
+    const masked = item.pw.slice(0, 4) + '•'.repeat(Math.max(0, item.pw.length - 8)) + item.pw.slice(-4);
+    return `
+      <div class="history-item" style="animation-delay:${i*0.03}s" onclick="loadHistoryPw(${JSON.stringify(item.pw)})">
+        <span class="history-pw">${masked}</span>
+        <span class="history-score ${cls}" style="color:${color};border:1px solid ${color}">${item.score}</span>
+        <span class="history-date">${timeStr}</span>
+        <button class="history-del" onclick="event.stopPropagation();deleteHistoryItem(${i})" title="Delete">✕</button>
+      </div>
+    `;
+  }).join('');
+}
+
+// ===================== TOAST =====================
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = '// ' + msg;
+  t.classList.add('show');
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ===================== INIT =====================
+renderHistory();
+</script>
+</body>
+</html>
